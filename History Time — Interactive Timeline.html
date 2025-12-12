@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>History Time — Interactive Timeline</title>
+  <meta name="description" content="History Time: explore interactive historical events, create your own timeline, search, filter and favourite events."/>
+
+  <!-- Advanced CSS: variables, responsive grid, glassmorphism, transitions, animations -->
+  <style>
+    :root{
+      --bg:#0f1724; /* deep slate */
+      --panel:#0b1220;
+      --muted:#94a3b8;
+      --accent:#7c3aed; /* purple */
+      --accent-2:#06b6d4; /* teal */
+      --glass: rgba(255,255,255,0.04);
+      --glass-2: rgba(255,255,255,0.02);
+      --card-grad: linear-gradient(135deg, rgba(124,58,237,0.12), rgba(6,182,212,0.06));
+      --radius:16px;
+      --max-width:1200px;
+      color-scheme: dark;
+      --ff-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%;}
+    body{
+      margin:0;
+      font-family:var(--ff-sans);
+      background: radial-gradient(1200px 600px at 10% 10%, rgba(124,58,237,0.08), transparent),
+                  radial-gradient(900px 400px at 90% 90%, rgba(6,182,212,0.05), transparent),
+                  var(--bg);
+      color:#e6eef8;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      padding:28px;
+      display:flex;
+      align-items:flex-start;
+      justify-content:center;
+    }
+
+    .app{
+      width:100%;
+      max-width:var(--max-width);
+      display:grid;
+      grid-template-columns: 360px 1fr;
+      gap:28px;
+      align-items:start;
+    }
+
+    /* Sidebar */
+    .sidebar{
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:var(--radius);
+      padding:20px;
+      min-height:640px;
+      box-shadow: 0 8px 30px rgba(2,6,23,0.6);
+      backdrop-filter: blur(8px) saturate(110%);
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+
+    .brand{
+      display:flex;gap:12px;align-items:center;margin-bottom:12px
+    }
+    .logo{
+      width:52px;height:52px;border-radius:12px;background:var(--card-grad);display:grid;place-items:center;font-weight:700;color:rgba(255,255,255,0.95)
+    }
+    h1{font-size:18px;margin:0}
+    p.lead{margin:6px 0 18px;color:var(--muted);font-size:13px}
+
+    .controls{display:flex;flex-direction:column;gap:12px}
+    .control-row{display:flex;gap:8px}
+    input[type=text], select{
+      width:100%;padding:10px 12px;border-radius:10px;background:var(--glass);border:none;color:inherit;font-size:14px;outline:none
+    }
+    .btn{padding:10px 12px;border-radius:10px;border:none;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:white;font-weight:600;cursor:pointer}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+
+    .filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .chip{padding:6px 10px;border-radius:999px;background:var(--glass);font-size:13px;cursor:pointer;border:1px solid rgba(255,255,255,0.02)}
+    .chip.active{background:linear-gradient(90deg, rgba(124,58,237,0.14), rgba(6,182,212,0.08));box-shadow:0 4px 18px rgba(6,182,212,0.06)}
+
+    .sidebar .section{margin-top:18px}
+    .small{font-size:13px;color:var(--muted)}
+
+    /* Timeline area */
+    .main{
+      min-height:640px;
+      padding:20px;border-radius:var(--radius); background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      box-shadow: 0 8px 30px rgba(2,6,23,0.6);border:1px solid rgba(255,255,255,0.03);backdrop-filter: blur(6px);
+      display:flex;flex-direction:column;gap:14px;overflow:hidden
+    }
+
+    .toolbar{display:flex;gap:10px;align-items:center}
+    .toolbar .spacer{flex:1}
+    .view-toggle{display:flex;gap:8px}
+
+    .timeline-wrap{height:100%;overflow:auto;padding-right:8px}
+
+    /* Timeline styles (horizontal on wide screens, vertical on small screens) */
+    .timeline{
+      display:flex;gap:18px;align-items:flex-start;padding:24px;min-height:480px;transition:all 300ms ease;
+      /* allow wrapping to vertical on small screens */
+      flex-wrap:wrap;
+    }
+
+    .lane{min-width:280px;flex:0 0 320px;display:flex;flex-direction:column;gap:14px}
+    .lane h3{margin:0;font-size:14px}
+
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 6px 22px rgba(2,6,23,0.5);display:flex;flex-direction:column;gap:8px;cursor:pointer;transition:transform .22s ease, box-shadow .22s ease}
+    .card:hover{transform:translateY(-6px);box-shadow:0 20px 45px rgba(2,6,23,0.6)}
+    .card .meta{display:flex;justify-content:space-between;align-items:center}
+    .card .title{font-weight:700}
+    .card .desc{color:var(--muted);font-size:13px}
+    .year{font-size:12px;padding:6px 8px;border-radius:8px;background:var(--glass-2);border:1px solid rgba(255,255,255,0.02)}
+
+    .fav{background:transparent;border:none;color:var(--muted);cursor:pointer}
+    .fav.active{color:gold}
+
+    /* Modal */
+    .modal-backdrop{position:fixed;inset:0;display:none;place-items:center;background:linear-gradient(180deg, rgba(2,6,23,0.6), rgba(2,6,23,0.8));z-index:60}
+    .modal{width:min(860px,96%);background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:20px;border-radius:14px;border:1px solid rgba(255,255,255,0.04);box-shadow:0 30px 80px rgba(2,6,23,0.7)}
+    .modal .close{background:transparent;border:none;color:var(--muted);font-weight:700;cursor:pointer}
+
+    /* Add event form */
+    form.add-event{display:grid;gap:10px;grid-template-columns:1fr 120px}
+    textarea{resize:vertical;padding:10px;border-radius:10px;background:var(--glass);border:none;color:inherit}
+
+    /* responsive */
+    @media (max-width:980px){
+      .app{grid-template-columns:1fr;}
+      .timeline{flex-direction:column}
+      .lane{flex-basis:100%;min-width:unset}
+    }
+
+    /* subtle entrance animation */
+    .fade-in{animation:fadeIn .5s ease both}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+    /* small helpers */
+    .muted{color:var(--muted)}
+    .kbd{background:var(--glass);padding:6px 8px;border-radius:6px;font-size:12px}
+
+  </style>
+</head>
+<body>
+  <div class="app fade-in" id="app">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">HT</div>
+        <div>
+          <h1>History Time</h1>
+          <p class="lead">Explore curated historical events — search, filter and save favourites.</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div>
+          <input id="search" type="text" placeholder="Search events, people, places..." aria-label="Search events">
+        </div>
+
+        <div class="control-row">
+          <select id="eraFilter" aria-label="Filter by era">
+            <option value="all">All eras</option>
+            <option value="ancient">Ancient</option>
+            <option value="medieval">Medieval</option>
+            <option value="early-modern">Early Modern</option>
+            <option value="modern">Modern</option>
+            <option value="contemporary">Contemporary</option>
+          </select>
+          <button class="btn" id="addBtn">+ Add Event</button>
+        </div>
+
+        <div class="filters small" id="quickFilters">
+          <div class="chip" data-era="all">All</div>
+          <div class="chip" data-era="wars">Wars</div>
+          <div class="chip" data-era="science">Science</div>
+          <div class="chip" data-era="culture">Culture</div>
+          <div class="chip" data-era="politics">Politics</div>
+        </div>
+
+        <div class="section">
+          <div class="small">Sort</div>
+          <div class="control-row">
+            <select id="sortBy">
+              <option value="year-desc">Newest first</option>
+              <option value="year-asc">Oldest first</option>
+              <option value="title-asc">Title A–Z</option>
+            </select>
+            <button class="btn ghost" id="exportBtn">Export</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="small">Favourites</div>
+          <div id="favsList" class="small muted" style="margin-top:8px;min-height:40px">No favourites yet</div>
+        </div>
+
+        <div class="section small muted" style="margin-top:16px">
+          Pro tip: press <span class="kbd">/</span> to focus search. Toggle favourites by clicking the star on a card.
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+      <div class="toolbar">
+        <div>
+          <h2 style="margin:0">Interactive Timeline</h2>
+          <div class="small muted">An adjustable, searchable timeline of historical events</div>
+        </div>
+        <div class="spacer"></div>
+        <div class="view-toggle">
+          <button class="btn ghost" id="darkToggle">Toggle Theme</button>
+        </div>
+      </div>
+
+      <div class="timeline-wrap">
+        <div id="timeline" class="timeline" aria-live="polite"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal / Overlays -->
+  <div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-hidden="true">
+    <div class="modal" role="document">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h3 id="modalTitle">Event title</h3>
+          <div class="muted" id="modalMeta">Year — Category</div>
+        </div>
+        <div>
+          <button class="close" id="modalClose">✕</button>
+        </div>
+      </div>
+      <hr style="opacity:.06;border:none;height:1px;margin:12px 0;background:linear-gradient(90deg,transparent,var(--glass),transparent)">
+      <div id="modalBody" style="line-height:1.6;color:var(--muted)"></div>
+    </div>
+  </div>
+
+  <!-- Add event quick form (hidden by default) -->
+  <div id="addEventBackdrop" class="modal-backdrop" style="display:none;z-index:70">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3>Add a new event</h3>
+        <button class="close" id="addClose">✕</button>
+      </div>
+      <form id="addEventForm" class="add-event" style="margin-top:12px">
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <input id="evTitle" type="text" placeholder="Title" required />
+          <input id="evYear" type="text" placeholder="Year or range (e.g. 44 BCE or 1939)" required />
+          <input id="evCategory" type="text" placeholder="Category (e.g. wars, science)" />
+          <textarea id="evDesc" placeholder="Short description" rows="4"></textarea>
+          <input id="evImage" type="text" placeholder="Optional image URL" />
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;align-items:stretch">
+          <button class="btn" type="submit">Save</button>
+          <button type="button" class="btn ghost" id="clearForm">Clear</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Javascript: modular, data-driven timeline, search, filter, favourites (localStorage) -->
+  <script>
+    // Small helper for selecting
+    const $ = s => document.querySelector(s);
+    const $$ = s => Array.from(document.querySelectorAll(s));
+
+    // Sample dataset — you can expand this or import JSON
+    const sampleEvents = [
+      {id:1,title:'Foundation of Rome',year:'753 BCE',category:'ancient',desc:'According to Roman tradition Romulus founded the city of Rome.',image:null},
+      {id:2,title:'Birth of Confucius',year:'551 BCE',category:'ancient',desc:'Chinese philosopher and politician whose teachings influenced East Asian life.',image:null},
+      {id:3,title:'Battle of Hastings',year:'1066',category:'medieval',desc:'Norman conquest of England led by William the Conqueror.',image:null},
+      {id:4,title:'Columbus reaches Americas',year:'1492',category:'early-modern',desc:'Christopher Columbus lands in the Caribbean, initiating sustained European contact.',image:null},
+      {id:5,title:'Industrial Revolution begins',year:'1760s',category:'modern',desc:'Rapid industrialisation spreading across Britain and later the world.',image:null},
+      {id:6,title:'First Moon Landing',year:'1969',category:'contemporary',desc:'Apollo 11 landed on the Moon and humans walked on the lunar surface.',image:null},
+      {id:7,title:'Fall of the Berlin Wall',year:'1989',category:'contemporary',desc:'A pivotal moment marking the approaching end of the Cold War.',image:null}
+    ];
+
+    // State management
+    const state = {
+      events: [],
+      filters: {era:'all',chips:[]},
+      sort:'year-desc',
+      search:''
+    };
+
+    // LocalStorage helpers
+    const LS_KEY = 'history_time_events_v1';
+    const LS_FAVS = 'history_time_favs_v1';
+
+    function loadFromStorage(){
+      const raw = localStorage.getItem(LS_KEY);
+      const favsRaw = localStorage.getItem(LS_FAVS);
+      state.events = raw ? JSON.parse(raw) : sampleEvents;
+      state.favs = favsRaw ? JSON.parse(favsRaw) : [];
+    }
+
+    function saveEvents(){
+      localStorage.setItem(LS_KEY, JSON.stringify(state.events));
+    }
+    function saveFavs(){
+      localStorage.setItem(LS_FAVS, JSON.stringify(state.favs||[]));
+    }
+
+    // Utility: normalize year for sorting — handles BCE and ranges roughly
+    function normalizeYear(y){
+      try{
+        const s = String(y).trim();
+        if(!s) return 0;
+        // handle range like "1914-1918" -> take start
+        const r = s.split(/[-–—]/)[0].trim();
+        // handle BCE
+        if(/BCE|BC/i.test(r)){
+          const num = parseInt(r.replace(/[^0-9]/g,''),10)||0;return -num;
+        }
+        if(/CE|AD/i.test(r)){
+          const num = parseInt(r.replace(/[^0-9]/g,''),10)||0;return num;
+        }
+        const n = parseInt(r,10);
+        return isNaN(n) ? 0 : n;
+      }catch(e){return 0}
+    }
+
+    // Render timeline lanes — group by era categories for visual lanes
+    function groupByEra(events){
+      const lanes = {ancient:[],medieval:[],"early-modern":[],modern:[],contemporary:[]};
+      events.forEach(ev=>{
+        const cat = ev.category || 'modern';
+        if(lanes[cat]) lanes[cat].push(ev);
+        else lanes[cat].push(ev);
+      });
+      return lanes;
+    }
+
+    // Render timeline
+    function renderTimeline(){
+      const container = $('#timeline');
+      container.innerHTML = '';
+
+      // Filter & search
+      let items = state.events.slice();
+      if(state.search){
+        const q = state.search.toLowerCase();
+        items = items.filter(ev=> (ev.title+ ' '+ (ev.desc||'') + ' ' + (ev.category||'')).toLowerCase().includes(q));
+      }
+      if(state.filters.era && state.filters.era !== 'all'){
+        items = items.filter(ev=>ev.category===state.filters.era || (state.filters.era==='wars' && (ev.category==='wars')));
+      }
+
+      // chips (quick filters by tag/category)
+      if(state.filters.chips && state.filters.chips.length){
+        items = items.filter(ev=> state.filters.chips.every(c=> (ev.category||'').toLowerCase().includes(c) || (ev.title||'').toLowerCase().includes(c)));
+      }
+
+      // sort
+      items.sort((a,b)=>{
+        if(state.sort==='year-desc') return normalizeYear(b.year) - normalizeYear(a.year);
+        if(state.sort==='year-asc') return normalizeYear(a.year) - normalizeYear(b.year);
+        if(state.sort==='title-asc') return a.title.localeCompare(b.title);
+        return 0;
+      });
+
+      const lanes = groupByEra(items);
+
+      // Create lane nodes
+      Object.entries(lanes).forEach(([laneName,evs])=>{
+        const lane = document.createElement('div'); lane.className='lane';
+        const header = document.createElement('h3'); header.textContent = laneName.replace('-', ' ').replace(/\b\w/g,ch=>ch.toUpperCase());
+        lane.appendChild(header);
+
+        if(evs.length===0){
+          const empty = document.createElement('div'); empty.className='muted'; empty.textContent='No events in this lane'; lane.appendChild(empty);
+        }
+
+        evs.forEach(ev=>{
+          const card = document.createElement('article'); card.className='card';
+          card.setAttribute('data-id', ev.id);
+          card.innerHTML = `
+            <div class="meta">
+              <div style="display:flex;gap:12px;align-items:center">
+                <div class="year">${ev.year||'—'}</div>
+                <div>
+                  <div class="title">${ev.title}</div>
+                  <div class="desc">${ev.desc ? (ev.desc.length>120? ev.desc.slice(0,120)+ '…': ev.desc) : ''}</div>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:end;gap:6px">
+                <button class="fav" aria-label="toggle favourite">${isFav(ev.id)?'★':'☆'}</button>
+                <div class="small muted">${ev.category||''}</div>
+              </div>
+            </div>
+          `;
+
+          // click handlers
+          card.querySelector('.fav').addEventListener('click', (e)=>{ e.stopPropagation(); toggleFav(ev.id); renderTimeline(); updateFavsPanel(); });
+          card.addEventListener('click', ()=>openModal(ev));
+
+          lane.appendChild(card);
+        });
+
+        container.appendChild(lane);
+      });
+
+    }
+
+    // Modal
+    function openModal(ev){
+      $('#modalTitle').textContent = ev.title;
+      $('#modalMeta').textContent = `${ev.year||'—'} — ${ev.category||'General'}`;
+      $('#modalBody').textContent = ev.desc || 'No description available.';
+      $('#modalBackdrop').style.display = 'grid';
+      $('#modalBackdrop').setAttribute('aria-hidden','false');
+    }
+    function closeModal(){
+      $('#modalBackdrop').style.display = 'none';
+      $('#modalBackdrop').setAttribute('aria-hidden','true');
+    }
+
+    // Favourites
+    function isFav(id){
+      return (state.favs||[]).includes(id);
+    }
+    function toggleFav(id){
+      state.favs = state.favs || [];
+      const idx = state.favs.indexOf(id);
+      if(idx === -1) state.favs.push(id); else state.favs.splice(idx,1);
+      saveFavs();
+    }
+
+    function updateFavsPanel(){
+      const el = $('#favsList');
+      if(!state.favs || state.favs.length===0){ el.textContent = 'No favourites yet'; return }
+      const items = state.favs.map(id=> state.events.find(e=>e.id===id)).filter(Boolean);
+      el.innerHTML = items.map(i=>`<div style="margin-bottom:6px"><strong>${i.title}</strong> <span class="muted">(${i.year})</span></div>`).join('');
+    }
+
+    // Add event form
+    function showAddForm(){
+      $('#addEventBackdrop').style.display = 'grid';
+      $('#addEventBackdrop').setAttribute('aria-hidden','false');
+    }
+    function hideAddForm(){
+      $('#addEventBackdrop').style.display = 'none';
+      $('#addEventBackdrop').setAttribute('aria-hidden','true');
+      $('#addEventForm').reset();
+    }
+
+    function addEventFromForm(ev){
+      ev.preventDefault();
+      const title = $('#evTitle').value.trim();
+      const year = $('#evYear').value.trim();
+      const category = ($('#evCategory').value.trim() || 'modern').toLowerCase();
+      const desc = $('#evDesc').value.trim();
+      const image = $('#evImage').value.trim() || null;
+      if(!title || !year) return alert('Please provide at least a title and year.');
+      const id = Date.now();
+      const newEv = {id,title,year,category,desc,image};
+      state.events.push(newEv);
+      saveEvents();
+      hideAddForm();
+      renderTimeline();
+    }
+
+    // Export
+    function exportJSON(){
+      const data = JSON.stringify(state.events, null, 2);
+      const blob = new Blob([data], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'history_time_events.json'; document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // Quick UI wiring
+    function wireEvents(){
+      // search
+      $('#search').addEventListener('input', e=>{ state.search = e.target.value; renderTimeline(); });
+      // keyboard shortcut to focus search
+      window.addEventListener('keydown', (e)=>{ if(e.key === '/') { e.preventDefault(); $('#search').focus(); } });
+
+      // era filter select
+      $('#eraFilter').addEventListener('change', e=>{ state.filters.era = e.target.value; renderTimeline(); });
+
+      // chips
+      $$('.chip').forEach(ch=>{
+        ch.addEventListener('click', ()=>{
+          const tag = ch.getAttribute('data-era');
+          if(ch.classList.contains('active')){ ch.classList.remove('active'); state.filters.chips = []; }
+          else{ $$('.chip').forEach(c=>c.classList.remove('active')); ch.classList.add('active'); state.filters.chips = [tag]; }
+          renderTimeline();
+        });
+      });
+
+      // sort
+      $('#sortBy').addEventListener('change', e=>{ state.sort = e.target.value; renderTimeline(); });
+
+      // add event
+      $('#addBtn').addEventListener('click', showAddForm);
+      $('#addClose').addEventListener('click', hideAddForm);
+      $('#addEventForm').addEventListener('submit', addEventFromForm);
+      $('#clearForm').addEventListener('click', ()=>$('#addEventForm').reset());
+
+      // modal close
+      $('#modalClose').addEventListener('click', closeModal);
+      $('#modalBackdrop').addEventListener('click', (e)=>{ if(e.target === $('#modalBackdrop')) closeModal(); });
+
+      // add modal backdrop close
+      $('#addEventBackdrop').addEventListener('click', (e)=>{ if(e.target === $('#addEventBackdrop')) hideAddForm(); });
+
+      // export
+      $('#exportBtn').addEventListener('click', exportJSON);
+
+      // theme toggle — simple invert by toggling root vars
+      $('#darkToggle').addEventListener('click', ()=>{
+        document.documentElement.classList.toggle('light');
+        if(document.documentElement.classList.contains('light')){
+          document.documentElement.style.setProperty('--bg','#f6f8fb');
+          document.documentElement.style.setProperty('--panel','#ffffff');
+          document.documentElement.style.setProperty('--muted','#334155');
+          document.documentElement.style.setProperty('--accent','#7c3aed');
+          document.documentElement.style.setProperty('--accent-2','#06b6d4');
+          document.documentElement.style.setProperty('color-scheme','light');
+          document.body.style.color = '#0b1220';
+        } else {
+          // reset to defaults by reloading
+          location.reload();
+        }
+      });
+
+    }
+
+    // Init
+    (function init(){
+      loadFromStorage();
+      wireEvents();
+      renderTimeline();
+      updateFavsPanel();
+    })();
+
+    // Expose some helpers to window for debugging in devtools
+    window.HT = {state, renderTimeline, saveEvents, saveFavs};
+  </script>
+
+</body>
+</html>
